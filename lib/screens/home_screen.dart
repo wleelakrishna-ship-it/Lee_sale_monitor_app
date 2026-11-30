@@ -11,7 +11,6 @@ import '../services/auth_service.dart';
 import '../services/backup_service.dart';
 import '../services/cloud_backup_service.dart';
 import '../services/restore_service.dart';
-import '../services/sync_service.dart';
 import '../utils/date_utils.dart';
 import '../utils/formatters.dart';
 import '../widgets/summary_card.dart';
@@ -31,12 +30,10 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  bool _syncing = false;
   bool _backingUp = false;
   bool _restoring = false;
   bool _cloudBackingUp = false;
   bool _cloudRestoring = false;
-  DateTime? _lastSyncedAt;
 
   @override
   void initState() {
@@ -45,9 +42,6 @@ class _HomeScreenState extends State<HomeScreen> {
       context.read<SalesProvider>().loadTodayOverview();
       context.read<LanguageProvider>().loadSavedLanguage();
       _autoCloudRestore();
-    });
-    SyncService.instance.getLastSyncedAt().then((value) {
-      if (mounted) setState(() => _lastSyncedAt = value);
     });
   }
 
@@ -70,49 +64,6 @@ class _HomeScreenState extends State<HomeScreen> {
       // Silent on auto-restore; user can retry manually.
     } finally {
       if (mounted) setState(() => _cloudRestoring = false);
-    }
-  }
-
-  String _formatLastSynced(BuildContext context) {
-    final time = _lastSyncedAt;
-    if (time == null) return tr(context, 'never_synced');
-    final diff = DateTime.now().difference(time);
-    if (diff.inMinutes < 1) return tr(context, 'synced_just_now');
-    if (diff.inMinutes < 60) {
-      return tr(context, 'synced_minutes_ago', {'count': '${diff.inMinutes}'});
-    }
-    if (diff.inHours < 24) return tr(context, 'synced_hours_ago', {'count': '${diff.inHours}'});
-    return tr(context, 'synced_days_ago', {'count': '${diff.inDays}'});
-  }
-
-  Future<void> _sync() async {
-    setState(() => _syncing = true);
-    try {
-      final result = await SyncService.instance.sync();
-      final lastSyncedAt = await SyncService.instance.getLastSyncedAt();
-      if (!mounted) return;
-      setState(() {
-        _syncing = false;
-        _lastSyncedAt = lastSyncedAt;
-      });
-      await context.read<SalesProvider>().loadTodayOverview();
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(tr(context, 'sync_result_message', {
-          'up': '${result.uploaded}',
-          'down': '${result.downloaded}',
-        })),
-      ));
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _syncing = false);
-      final msg = e.toString().contains('permission-denied')
-          ? 'Sync failed: Firestore permission denied. Check Firebase Console → Firestore → Rules.'
-          : e.toString().contains('unavailable') || e.toString().contains('NOT_FOUND')
-              ? 'Sync failed: Firestore database not found. Create it at console.firebase.google.com → Firestore Database.'
-              : tr(context, 'sync_failed_message');
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(msg), duration: const Duration(seconds: 6)));
     }
   }
 
@@ -284,17 +235,6 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         title: Text(tr(context, 'app_title')),
         actions: [
-          IconButton(
-            icon: _syncing
-                ? const SizedBox(
-                    height: 20,
-                    width: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.cloud_sync_outlined),
-            tooltip: tr(context, 'sync_tooltip'),
-            onPressed: _syncing ? null : _sync,
-          ),
           PopupMenuButton<String>(
             icon: (_backingUp || _restoring || _cloudBackingUp || _cloudRestoring)
                 ? const SizedBox(
@@ -351,10 +291,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   formatDisplayDate(todayDateOnly()),
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Colors.black54),
                 ),
-                Text(
-                  _formatLastSynced(context),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.black45),
-                ),
+                const SizedBox.shrink(),
               ],
             ),
             const SizedBox(height: 16),

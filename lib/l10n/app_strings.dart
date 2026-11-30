@@ -484,7 +484,7 @@ const Map<String, String> taStrings = {
   'profit_share_deleted': 'லாப பங்கீடு நீக்கப்பட்டது',
 
   // Sync
-  'sync_tooltip': 'Firebase உடன் ஒத்திசை',
+  'sync_tooltip': 'ஒத்திசை',
   'never_synced': 'இன்னும் ஒத்திசைக்கப்படவில்லை',
   'synced_just_now': 'இப்போது ஒத்திசைக்கப்பட்டது',
   'synced_minutes_ago': '{count} நிமிடங்களுக்கு முன் ஒத்திசைக்கப்பட்டது',

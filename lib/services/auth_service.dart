@@ -1,52 +1,60 @@
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// Thin wrapper around Firebase Authentication (email/password only — accounts for
-/// staff are created by the business owner in the Firebase Console, not in-app).
+/// Thin wrapper around Supabase Authentication (email/password).
+/// Accounts for staff are created by the business owner in the Supabase
+/// Dashboard (Authentication → Users) or via the app's sign-up flow.
 class AuthService {
   AuthService._internal();
   static final AuthService instance = AuthService._internal();
 
-  final FirebaseAuth _auth = FirebaseAuth.instance;
+  SupabaseClient get _client => Supabase.instance.client;
 
-  Stream<User?> get authStateChanges => _auth.authStateChanges();
+  Stream<AuthState> get _authStateChanges => _client.auth.onAuthStateChange;
 
-  User? get currentUser => _auth.currentUser;
+  /// Emits the current user (or null) whenever auth state changes.
+  Stream<User?> get authStateChanges =>
+      _authStateChanges.map((state) => state.session?.user);
 
-  /// Firebase UID of the signed-in user, or null when signed out.
-  String? get currentUid => _auth.currentUser?.uid;
+  User? get currentUser => _client.auth.currentUser;
 
-  /// Forces a refresh of the Firebase ID token so the `role: authenticated`
-  /// custom claim (required by Supabase third-party auth) propagates.
-  Future<void> refreshToken() async {
-    await _auth.currentUser?.getIdToken(true);
-  }
+  String? get currentUid => _client.auth.currentUser?.id;
 
   Future<void> signIn({required String email, required String password}) async {
-    await _auth.signInWithEmailAndPassword(email: email.trim(), password: password);
+    await _client.auth.signInWithPassword(
+      email: email.trim(),
+      password: password,
+    );
   }
 
-  Future<void> signOut() => _auth.signOut();
+  Future<void> signUp({required String email, required String password}) async {
+    await _client.auth.signUp(
+      email: email.trim(),
+      password: password,
+    );
+  }
 
-  /// Maps a [FirebaseAuthException] to a short, user-facing message.
+  Future<void> signOut() => _client.auth.signOut();
+
+  /// Maps a Supabase auth error to a short, user-facing message.
   String messageForError(Object error) {
-    if (error is FirebaseAuthException) {
-      switch (error.code) {
-        case 'invalid-email':
-          return 'That email address looks invalid.';
-        case 'user-disabled':
-          return 'This account has been disabled.';
-        case 'user-not-found':
-        case 'invalid-credential':
-          return 'No account found with that email and password.';
-        case 'wrong-password':
-          return 'Incorrect password.';
-        case 'too-many-requests':
-          return 'Too many attempts. Please wait a moment and try again.';
-        case 'network-request-failed':
-          return 'No internet connection. Please check your network and try again.';
-        default:
-          return error.message ?? 'Sign in failed. Please try again.';
-      }
+    final msg = error.toString().toLowerCase();
+    if (msg.contains('invalid login') || msg.contains('invalid_credentials')) {
+      return 'No account found with that email and password.';
+    }
+    if (msg.contains('email not confirmed')) {
+      return 'Please confirm your email before signing in.';
+    }
+    if (msg.contains('already registered') || msg.contains('already exists')) {
+      return 'An account with this email already exists. Try signing in.';
+    }
+    if (msg.contains('invalid email') || msg.contains('email_address_invalid')) {
+      return 'That email address looks invalid.';
+    }
+    if (msg.contains('password')) {
+      return 'Password is too weak. Use at least 6 characters.';
+    }
+    if (msg.contains('network') || msg.contains('socket')) {
+      return 'No internet connection. Please check your network and try again.';
     }
     return 'Sign in failed. Please try again.';
   }
