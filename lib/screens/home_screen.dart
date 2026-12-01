@@ -33,7 +33,6 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _backingUp = false;
   bool _restoring = false;
   bool _cloudBackingUp = false;
-  bool _cloudRestoring = false;
 
   @override
   void initState() {
@@ -48,7 +47,6 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _autoCloudRestore() async {
     if (!Env.hasSupabaseConfig) return;
     if (AuthService.instance.currentUid == null) return;
-    setState(() => _cloudRestoring = true);
     try {
       final result = await CloudBackupService.instance.restore().timeout(const Duration(seconds: 30));
       if (!mounted) return;
@@ -63,18 +61,50 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (_) {
       // Silent on auto-restore; user can retry manually.
     } finally {
-      if (mounted) setState(() => _cloudRestoring = false);
     }
+  }
+
+  Future<void> _showBackupMenu(BuildContext context) async {
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: Text(tr(context, 'backup_tooltip')),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(dialogContext, 'cloud_backup'),
+            child: Text(tr(context, 'cloud_backup_action')),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(dialogContext, 'cloud_restore'),
+            child: Text(tr(context, 'cloud_restore_action')),
+          ),
+          const Divider(),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(dialogContext, 'file_backup'),
+            child: Text(tr(context, 'backup_now_action')),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(dialogContext, 'file_restore'),
+            child: Text(tr(context, 'restore_backup_action')),
+          ),
+        ],
+      ),
+    );
+    if (choice == null || !mounted) return;
+    if (choice == 'cloud_backup') _cloudBackup();
+    if (choice == 'cloud_restore') _cloudRestore();
+    if (choice == 'file_backup') _backup();
+    if (choice == 'file_restore') _restore();
   }
 
   Future<void> _backup() async {
     setState(() => _backingUp = true);
     try {
       await BackupService().backupDatabase();
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(tr(context, 'backup_failed_message'))));
+          .showSnackBar(SnackBar(content: Text('Backup failed: $e')));
     } finally {
       if (mounted) setState(() => _backingUp = false);
     }
@@ -158,7 +188,6 @@ class _HomeScreenState extends State<HomeScreen> {
       );
       return;
     }
-    setState(() => _cloudRestoring = true);
     try {
       final result = await CloudBackupService.instance.restore();
       if (!mounted) return;
@@ -174,7 +203,6 @@ class _HomeScreenState extends State<HomeScreen> {
         SnackBar(content: Text(tr(context, 'cloud_restore_failed_message'))),
       );
     } finally {
-      if (mounted) setState(() => _cloudRestoring = false);
     }
   }
 
@@ -235,8 +263,8 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         title: Text(tr(context, 'app_title')),
         actions: [
-          PopupMenuButton<String>(
-            icon: (_backingUp || _restoring || _cloudBackingUp || _cloudRestoring)
+          IconButton(
+            icon: (_backingUp || _restoring || _cloudBackingUp)
                 ? const SizedBox(
                     height: 20,
                     width: 20,
@@ -244,28 +272,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   )
                 : const Icon(Icons.save_alt_outlined),
             tooltip: tr(context, 'backup_tooltip'),
-            enabled: !_backingUp && !_restoring && !_cloudBackingUp,
-            onSelected: (value) {
-              if (value == 'cloud_backup') _cloudBackup();
-              if (value == 'cloud_restore') _cloudRestore();
-              if (value == 'file_backup') _backup();
-              if (value == 'file_restore') _restore();
-            },
-            itemBuilder: (context) => [
-              PopupMenuItem(
-                  value: 'cloud_backup',
-                  child: Text(tr(context, 'cloud_backup_action'))),
-              PopupMenuItem(
-                  value: 'cloud_restore',
-                  child: Text(tr(context, 'cloud_restore_action'))),
-              const PopupMenuDivider(),
-              PopupMenuItem(
-                  value: 'file_backup',
-                  child: Text(tr(context, 'backup_now_action'))),
-              PopupMenuItem(
-                  value: 'file_restore',
-                  child: Text(tr(context, 'restore_backup_action'))),
-            ],
+            onPressed: (_backingUp || _restoring || _cloudBackingUp)
+                ? null
+                : () => _showBackupMenu(context),
           ),
           IconButton(
             icon: const Icon(Icons.language),
