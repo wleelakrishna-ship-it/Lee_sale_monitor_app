@@ -17,7 +17,7 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace = "com.fishapp.fish_app"
+    namespace = "lee.sale_monitor"
     // Explicit SDK versions for Play Store compliance.
     // compile/target SDK 36 = Android 16 (well above the current Play requirement).
     compileSdk = 36
@@ -30,7 +30,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.fishapp.fish_app"
+        applicationId = "lee.sale_monitor"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         // Firebase Auth/Firestore require API 23+; 24 is Flutter's current stable minimum.
