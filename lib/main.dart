@@ -17,10 +17,16 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   if (Env.hasSupabaseConfig) {
-    await Supabase.initialize(
-      url: Env.supabaseUrl,
-      publishableKey: Env.supabaseAnonKey,
-    );
+    try {
+      await Supabase.initialize(
+        url: Env.supabaseUrl,
+        publishableKey: Env.supabaseAnonKey,
+      );
+    } catch (e) {
+      // Supabase initialization failed — app will run offline.
+      // Cloud backup/restore will be unavailable until config is fixed.
+      debugPrint('Supabase init failed: $e');
+    }
   }
 
   runApp(const FishApp());

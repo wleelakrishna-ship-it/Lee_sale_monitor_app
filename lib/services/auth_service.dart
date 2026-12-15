@@ -7,33 +7,65 @@ class AuthService {
   AuthService._internal();
   static final AuthService instance = AuthService._internal();
 
-  SupabaseClient get _client => Supabase.instance.client;
+  SupabaseClient? _client() {
+    try {
+      return Supabase.instance.client;
+    } catch (_) {
+      return null;
+    }
+  }
 
-  Stream<AuthState> get _authStateChanges => _client.auth.onAuthStateChange;
+  Stream<AuthState> get _authStateChanges {
+    final client = _client();
+    if (client == null) {
+      return const Stream<AuthState>.empty();
+    }
+    return client.auth.onAuthStateChange;
+  }
 
   /// Emits the current user (or null) whenever auth state changes.
   Stream<User?> get authStateChanges =>
       _authStateChanges.map((state) => state.session?.user);
 
-  User? get currentUser => _client.auth.currentUser;
+  User? get currentUser {
+    final client = _client();
+    if (client == null) return null;
+    return client.auth.currentUser;
+  }
 
-  String? get currentUid => _client.auth.currentUser?.id;
+  String? get currentUid {
+    final client = _client();
+    if (client == null) return null;
+    return client.auth.currentUser?.id;
+  }
 
   Future<void> signIn({required String email, required String password}) async {
-    await _client.auth.signInWithPassword(
+    final client = _client();
+    if (client == null) {
+      throw StateError('Supabase is not initialized.');
+    }
+    await client.auth.signInWithPassword(
       email: email.trim(),
       password: password,
     );
   }
 
   Future<void> signUp({required String email, required String password}) async {
-    await _client.auth.signUp(
+    final client = _client();
+    if (client == null) {
+      throw StateError('Supabase is not initialized.');
+    }
+    await client.auth.signUp(
       email: email.trim(),
       password: password,
     );
   }
 
-  Future<void> signOut() => _client.auth.signOut();
+  Future<void> signOut() async {
+    final client = _client();
+    if (client == null) return;
+    await client.auth.signOut();
+  }
 
   /// Maps a Supabase auth error to a short, user-facing message.
   String messageForError(Object error) {
