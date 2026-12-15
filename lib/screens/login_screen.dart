@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_strings.dart';
 import '../services/auth_service.dart';
+import 'forgot_password_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -39,6 +40,18 @@ class _LoginScreenState extends State<LoginScreen> {
       setState(() => _errorText = AuthService.instance.messageForError(error));
     } finally {
       if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  Future<void> _openForgotPassword() async {
+    final reset = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const ForgotPasswordScreen()),
+    );
+    if (reset == true && mounted) {
+      setState(() => _errorText = null);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr(context, 'password_reset_success'))),
+      );
     }
   }
 
@@ -118,6 +131,11 @@ class _LoginScreenState extends State<LoginScreen> {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : Text(tr(context, 'sign_in_button')),
+                    ),
+                    const SizedBox(height: 4),
+                    TextButton(
+                      onPressed: _submitting ? null : _openForgotPassword,
+                      child: Text(tr(context, 'forgot_password_link')),
                     ),
                   ],
                 ),

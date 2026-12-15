@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -13,6 +14,7 @@ import 'providers/reports_provider.dart';
 import 'providers/sales_provider.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
+import 'screens/set_new_password_screen.dart';
 import 'services/auth_service.dart';
 
 void main() {
@@ -44,11 +46,22 @@ class FishApp extends StatefulWidget {
 
 class _FishAppState extends State<FishApp> {
   late final Future<void> _bootstrap;
+  StreamSubscription<AuthState>? _authSubscription;
+
+  /// True while the app has an open password-recovery session, i.e. the user
+  /// arrived from the reset link in their email.
+  bool _recovering = false;
 
   @override
   void initState() {
     super.initState();
     _bootstrap = _bootstrapSupabase();
+  }
+
+  @override
+  void dispose() {
+    _authSubscription?.cancel();
+    super.dispose();
   }
 
   Future<void> _bootstrapSupabase() async {
@@ -62,6 +75,18 @@ class _FishAppState extends State<FishApp> {
       // Cloud backup/restore will report as unavailable; the app still runs.
       debugPrint('Supabase init failed: $error\n$stack');
     }
+
+    // Opening the reset link in the email signs the user in with a recovery
+    // session and emits [AuthChangeEvent.passwordRecovery].
+    _authSubscription = AuthService.instance.authEvents.listen((state) {
+      if (state.event == AuthChangeEvent.passwordRecovery && mounted) {
+        setState(() => _recovering = true);
+      }
+    });
+  }
+
+  void _finishRecovery() {
+    setState(() => _recovering = false);
   }
 
   @override
@@ -97,6 +122,9 @@ class _FishAppState extends State<FishApp> {
           builder: (context, snapshot) {
             if (snapshot.connectionState != ConnectionState.done) {
               return const _StartupSplash();
+            }
+            if (_recovering) {
+              return SetNewPasswordScreen(onDone: _finishRecovery);
             }
             return const AuthGate();
           },
