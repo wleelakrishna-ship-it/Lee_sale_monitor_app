@@ -33,7 +33,7 @@ android {
         applicationId = "lee.sale_monitor"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        // Firebase Auth/Firestore require API 23+; 24 is Flutter's current stable minimum.
+        // Android 7.0+. Flutter's current stable minimum.
         minSdk = 24
         targetSdk = 36
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION

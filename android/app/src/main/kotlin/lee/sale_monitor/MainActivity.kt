@@ -1,4 +1,4 @@
-package com.fishapp.fish_app
+package lee.sale_monitor
 
 import io.flutter.embedding.android.FlutterActivity
 
