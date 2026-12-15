@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -13,27 +15,54 @@ import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'services/auth_service.dart';
 
-void main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
 
-  if (Env.hasSupabaseConfig) {
+  // Never let a startup failure leave the user staring at a blank screen:
+  // log it (visible in logcat / Play Console vitals) and keep rendering.
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+    debugPrint('FLUTTER ERROR: ${details.exceptionAsString()}');
+  };
+  ui.PlatformDispatcher.instance.onError = (error, stack) {
+    debugPrint('UNCAUGHT ERROR: $error\n$stack');
+    return true;
+  };
+
+  // Draw the first frame immediately. Supabase is initialised inside the
+  // widget tree (see [_FishAppState._bootstrap]) so a slow or failing network
+  // can never prevent the app from starting.
+  runApp(const FishApp());
+}
+
+class FishApp extends StatefulWidget {
+  const FishApp({super.key});
+
+  @override
+  State<FishApp> createState() => _FishAppState();
+}
+
+class _FishAppState extends State<FishApp> {
+  late final Future<void> _bootstrap;
+
+  @override
+  void initState() {
+    super.initState();
+    _bootstrap = _bootstrapSupabase();
+  }
+
+  Future<void> _bootstrapSupabase() async {
+    if (!Env.hasSupabaseConfig) return;
     try {
       await Supabase.initialize(
         url: Env.supabaseUrl,
         publishableKey: Env.supabaseAnonKey,
-      );
-    } catch (e) {
-      // Supabase initialization failed — app will run offline.
-      // Cloud backup/restore will be unavailable until config is fixed.
-      debugPrint('Supabase init failed: $e');
+      ).timeout(const Duration(seconds: 20));
+    } catch (error, stack) {
+      // Cloud backup/restore will report as unavailable; the app still runs.
+      debugPrint('Supabase init failed: $error\n$stack');
     }
   }
-
-  runApp(const FishApp());
-}
-
-class FishApp extends StatelessWidget {
-  const FishApp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -63,7 +92,45 @@ class FishApp extends StatelessWidget {
             border: OutlineInputBorder(),
           ),
         ),
-        home: const AuthGate(),
+        home: FutureBuilder<void>(
+          future: _bootstrap,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const _StartupSplash();
+            }
+            return const AuthGate();
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// Minimal splash shown while Supabase starts up. It deliberately depends on
+/// nothing but Flutter itself so it always renders.
+class _StartupSplash extends StatelessWidget {
+  const _StartupSplash();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.storefront_outlined,
+              size: 56,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+            const SizedBox(height: 24),
+            const SizedBox(
+              height: 24,
+              width: 24,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          ],
+        ),
       ),
     );
   }
